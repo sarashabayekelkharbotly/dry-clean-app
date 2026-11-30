@@ -675,14 +675,14 @@ function stepRow(st,sp,state){
 /* ---- handover · WhatsApp group · language · requests · notes (the handover ledger) ---- */
 function metaChips(st){
   const g=`👨‍👩‍👧 ${st.adults||0}${st.children?'+'+st.children+'ط':''}${st.infants?'+'+st.infants+'ر':''}`;
-  return `${g}${st.gender?" · "+(st.gender==="f"?"👩 سيدة":st.gender==="g"?"👨‍👩‍👧 مجموعة":"👨 رجل"):""}${st.lang?" · 🌐 "+st.lang:""}${st.requests?" · 📌 "+st.requests:""}`;
+  return `${g}${st.gender?" · "+(st.gender==="f"?"👩 سيدة":st.gender==="g"?"👨‍👩‍👧 مجموعة":"👨 رجل"):""}${st.lang?" · 🌐 <bdi>"+st.lang+"</bdi>":""}${st.requests?" · 📌 <bdi>"+st.requests+"</bdi>":""}`;
 }
 function stayExtra(st){
   const ho=st.handover||{}, gr=st.group||{};
   /* THE GUEST'S DETAILS FIRST (Sarah 2026-11-02): language, ⚥, names, requests and a late check-out decide what every 📋
      message below says — so they sit at the very top of the card, before the first template is ever copied. */
   let h='<div class="step" style="border-top:1px solid var(--border);flex-direction:column;align-items:stretch">';
-  h+=`<div class="step-lb">🌐 لغة التواصل — <b>${st.lang||'؟'}</b> · ⚥ <b>${st.gender||'؟'}</b> · 📌 طلبات — <b>${st.requests||'—'}</b></div>
+  h+=`<div class="step-lb">🌐 لغة التواصل — <b><bdi>${st.lang||'؟'}</bdi></b> · ⚥ <b><bdi>${st.gender||'؟'}</bdi></b> · 📌 طلبات — <b><bdi>${st.requests||'—'}</bdi></b></div>
       <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:6px;flex-wrap:wrap">
         <button class="btn" onclick="setupUI('${st.id}')">⚙️ بيانات الضيف</button>
         <button class="btn" onclick="addCustomStep('${st.id}')" title="إضافة خطوة للسلم">➕📨</button>
@@ -864,7 +864,7 @@ function renderStays(){
       <div class="stay-hd" onclick="window._open=window._open==='${st.id}'?null:'${st.id}';renderStays()">
         <div style="flex:1"><div class="stay-nm"><bdi>${st.guest}</bdi>${st.nameAr?` · <bdi style="font-weight:600;font-size:12.5px">${st.nameAr}</bdi>`:``}</div>
           ${st.bookingName?`<div class="stay-meta">🎫 الحجز باسم: <bdi>${st.bookingName}</bdi></div>`:''}
-          <div class="stay-meta">${st.flat} · ${st.ci} ← ${st.co} · ${st.nights} ليلة · ${st.portal}${st.arrivalTime?' · وصول '+arrLabel(st.arrivalTime+(st.arrivalDate&&st.arrivalDate!==st.ci?'|'+st.arrivalDate:''),st.ci):''}</div>
+          <div class="stay-meta"><bdi>${st.flat}</bdi> · <bdi>${st.ci}</bdi> ← <bdi>${st.co}</bdi> · ${st.nights} ليلة · <bdi>${st.portal}</bdi>${st.arrivalTime?' · وصول '+arrLabel(st.arrivalTime+(st.arrivalDate&&st.arrivalDate!==st.ci?'|'+st.arrivalDate:''),st.ci):''}</div>
           <div class="stay-meta">${metaChips(st)}</div>
           ${(st.lateCo||st.lateCoDate)?`<div class="stay-meta" style="color:#a0346b;font-weight:800">🛫 خروج: ${coLabel(st)}</div>`:''}</div>
         ${st.phone?`<a class="wa" target="_blank" href="https://wa.me/${String(st.phone).replace(/[^0-9]/g,'')}" onclick="event.stopPropagation()">💬</a>`:''}
