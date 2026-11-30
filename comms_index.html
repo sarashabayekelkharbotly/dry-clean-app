@@ -44,6 +44,15 @@ body { background:var(--card); color:var(--text1); padding-bottom:80px; }   /* w
 .step { display:flex; align-items:center; gap:8px; padding:8px 0; border-top:1px dashed var(--border); }
 .step-lb { flex:1; font-size:12.5px; }
 .step-sub { font-size:10.5px; color:var(--text3); }
+.step-act { display:flex; align-items:center; gap:6px; flex-shrink:0; }
+/* PHONE (Sarah 2026-11-30): label + badge + نسخ + مش محتاج + ✅ on one line squeezed the text into a sliver — on a narrow
+   screen the label takes the whole line and the controls sit under it, at the end */
+@media (max-width:600px){
+  .step { flex-wrap:wrap; row-gap:6px; }
+  .step > .step-lb { flex:1 1 100%; }
+  .step-act { margin-inline-start:auto; flex-wrap:wrap; justify-content:flex-end; }
+  .step-act .btn { padding:6px 10px; font-size:12px; }
+}
 .done .step-lb { color:var(--text3); text-decoration:line-through; }
 .btn { border:1.5px solid var(--border); background:var(--card); border-radius:10px; padding:5px 10px; font-size:11.5px; font-weight:700; cursor:pointer; color:var(--text1); }
 .btn-ok { background:var(--ok); border-color:var(--ok); color:#fff; }
@@ -658,8 +667,8 @@ function stepRow(st,sp,state){
     ? `<div class="step-sub" style="color:#cc5f5f;font-weight:800">⚠️ الكود ${codeFor(st)} لسه محدش غيّره على الباب — اتأكد مع عماد قبل ما تبعته</div>` : '';
   return `<div class="step ${sp.done?'done':''}">
     <div class="step-lb">${sp.label}${occLbl}${sp.k==='arrivaltime'&&sp.val?` — <b>${arrLabel(sp.val,st.ci)}</b>`:''}${sp.k==='midconf'&&sp.done&&sp.val==='declined'?' — <b style="color:#a24a4a">🚫 مش محتاج</b>':''}<div class="step-sub">${sp.done?('تم '+String(sp.doneAt||'').slice(0,10)+(sp.by?' — '+sp.by:'')):sub}</div>${codeWarn}</div>
-    ${state==='wait'?`<span class="badge b-soon">بعد ${gateName(sp.gated)}</span>`:''}
-    ${sp.done?`<button class="btn" onclick="untick('${st.id}','${encStep(sp.k)}','${sp.occ}')">↩</button>`:delBtn+copyBtn+declBtn+`<button class="btn btn-ok" id="t-${id}" onclick="${tickFn}">✅</button>`}
+    <div class="step-act">${state==='wait'?`<span class="badge b-soon">بعد ${gateName(sp.gated)}</span>`:''}
+    ${sp.done?`<button class="btn" onclick="untick('${st.id}','${encStep(sp.k)}','${sp.occ}')">↩</button>`:delBtn+copyBtn+declBtn+`<button class="btn btn-ok" id="t-${id}" onclick="${tickFn}">✅</button>`}</div>
   </div>`;
 }
 
