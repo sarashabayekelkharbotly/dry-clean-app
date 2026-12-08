@@ -32,9 +32,17 @@
     var b=null; (D.internet.bundles||[]).forEach(function(x){ if(x.flat!==flat)return; var d=pdt(x.cycleStart); if(!d)return;
       if(!b||d>pdt(b.cycleStart))b=x; }); return b;
   }
-  function lastReading(flat, sinceDt){
+  /* A READING IN THE SAME MINUTE AS A RENEWAL (Sarah 2026-12-08, 17B: renewed 22:26, «143 left» typed 22:26 — not shown): it belongs to the bundle
+     saved BEFORE it — typed after the renewal = the new bundle's; typed before = the old one's closing reading (Daria, 2026-11-05).
+     KEEP IN STEP with netCandidates in engine_elcontrol.ts. */
+  function enteredAfter(re, be){ return !!re && !!be && Date.parse(re) > Date.parse(be); }
+  function inCycle(r, t, cs, b, ceN, nb){
+    var afterStart = t > cs || (t.getTime() === cs.getTime() && enteredAfter(r.entered, b && b.entered));
+    var beforeNext = !ceN || t < ceN || (t.getTime() === ceN.getTime() && !(nb && enteredAfter(r.entered, nb.entered)));
+    return afterStart && beforeNext; }
+  function lastReading(flat, sinceDt, b){
     var r=null; (D.internet.readings||[]).forEach(function(x){ if(x.flat!==flat)return; var d=pdt(x.at); if(!d)return;
-      if(sinceDt&&d<=sinceDt)return; if(!r||d>pdt(r.at))r=x; }); return r;
+      if(sinceDt&&!inCycle(x,d,sinceDt,b,null,null))return; if(!r||d>pdt(r.at)||(d.getTime()===pdt(r.at).getTime()&&enteredAfter(x.entered,r.entered)))r=x; }); return r;
   }
   function curStay(flat, dt){
     var cur=null; STAYS.forEach(function(s){ if(s.flat!==flat)return;
@@ -54,9 +62,9 @@
         .map(function(x){return {b:x,cs:pdt(x.cycleStart)};}).filter(function(x){return x.cs;})
         .sort(function(a,z){return a.cs-z.cs;});
       bs.forEach(function(x,bi){
-        var ceN=bs[bi+1]?bs[bi+1].cs:null;
+        var ceN=bs[bi+1]?bs[bi+1].cs:null, nb=bs[bi+1]?bs[bi+1].b:null;
         var reads=(D.internet.readings||[]).filter(function(r){ var t=pdt(r.at);
-            return r.flat===f&&t&&t>x.cs&&(!ceN||t<=ceN); })
+            return r.flat===f&&t&&inCycle(r,t,x.cs,x.b,ceN,nb); })
           .map(function(r){ var t=pdt(r.at); return {t:t,rem:r.remaining-addGB(f,x.cs,t)}; }).sort(function(a,z){return a.t-z.t;});   // an add-on's GB taken back out — never negative use
         /* A BUNDLE'S READINGS = after its own start, up to AND INCLUDING the next one's (Sarah 2026-11-05: Daria, 17A, used 74 + 200 GB
            and the pace showed neither — the «0 left» typed the same minute the new bundle starts was counted in the NEW bundle, so
@@ -92,7 +100,7 @@
   }
   function netCalc(flat){
     var b=curBundle(flat); if(!b) return {state:'nobundle'};
-    var cs=pdt(b.cycleStart); var r=lastReading(flat, cs);
+    var cs=pdt(b.cycleStart); var r=lastReading(flat, cs, b);
     var H=netHistory(), asOfD=day(D.meta.asOf);
     var st=curStay(flat, asOfD), gk=st?flat+'|'+st.id:null;
     var rate, src;
