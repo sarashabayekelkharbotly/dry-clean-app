@@ -685,6 +685,8 @@ window.addEventListener('load',function(){
     <div class="form-row">
       <div class="form-group"><label class="form-label">الرصيد الثابت</label><input class="form-input" id="n-par" type="number" min="0" placeholder="0"></div>
     </div>
+    <!-- OLD STOCK (Sarah 2026-12-09: «ask me whether there is existing old stock»): pieces we already own — opening stock, not a purchase, no cost -->
+    <div class="form-group"><label class="form-label">عندنا منه من قبل؟ (عدد القطع)</label><input class="form-input" id="n-old" type="number" min="0" inputmode="numeric" placeholder="0 = لا"><div style="font-size:11px;color:var(--text3);margin-top:3px">قطع موجودة فعلاً من قبل — تتسجل رصيد افتتاحي من غير تكلفة. اللي هيتشترى يتسجل بالاستلام.</div></div>
     <button class="btn btn-primary" onclick="addItem()">حفظ الصنف</button>
     <button class="btn btn-outline" style="margin-top:8px" onclick="closeModal('add-modal')">إلغاء</button>
   </div>
@@ -2858,14 +2860,15 @@ async function addItem() {
     ar, en: document.getElementById('n-en').value.trim(),
     brand: document.getElementById('n-brand').value.trim(),
     par: parseInt(document.getElementById('n-par').value)||0,
-    cur: 0,   // a new item starts EMPTY — stock comes in only through a purchase, so its cost is counted (Sarah 2026-11-19)
+    cur: Math.max(0, Math.floor(Number(document.getElementById('n-old').value)||0)),   // 0 unless we already own some (Sarah 2026-12-09) — those are OPENING stock, no cost; a purchase still comes in only through receiving
+    opening: true, by: (typeof currentUserName!=='undefined'&&currentUserName)||'',
   };
   items.push(newItem);
   closeModal('add-modal');
-  ['n-ar','n-en','n-brand','n-par','n-emoji'].forEach(id => document.getElementById(id).value='');
+  ['n-ar','n-en','n-brand','n-par','n-emoji','n-old'].forEach(id => document.getElementById(id).value='');
   renderAll();
   try { await api('inv_add_item', { item: newItem }); } catch(e) { toast('⚠️ لم يتم الحفظ في الشيت'); }
-  toast(`✅ تمت إضافة ${newItem.ar}`);
+  toast(`✅ تمت إضافة ${newItem.ar}`+(newItem.cur>0?` — ${newItem.cur} قطعة رصيد افتتاحي`:''));
 }
 
 // ─────────────────────────────────────────────
