@@ -1156,6 +1156,9 @@ function scls(it)   { const p=pct(it); if(it.cur===0||p<40) return 'low'; if(p<7
 function fcls(it)   { const p=pct(it); if(it.cur===0||p<40) return 'pf-low'; if(p<70) return 'pf-warn'; return 'pf-ok'; }
 function vcls(it)   { const p=pct(it); if(it.cur===0||p<40) return 'low'; if(p<70) return 'warn'; return 'ok'; }
 function gap(it)    { return Math.max(0, it.par - it.cur); }
+/* WHAT IS ALREADY ON THE WAY COUNTS (Sarah 2026-12-12: the Christmas tree — target 5, 3 ordered — vanished from «needs ordering» though 2 were still missing) */
+function onOrderQty(itemId) { return orders.filter(o => String(o.itemId)===String(itemId) && o.status==='ordered').reduce((a,o) => a + (Number(o.qtyRequested)||0), 0); }
+function needGap(it) { return Math.max(0, it.par - it.cur - onOrderQty(it.id)); }
 function inTransit(itemId) { return orders.some(o => String(o.itemId)===String(itemId) && o.status==='ordered'); }
 function getOrder(itemId)  { return orders.find(o => String(o.itemId)===String(itemId) && o.status==='ordered'); }
 function isReadonly()      { return ['emad','sarah','khaled'].indexOf(currentUser) < 0; }   // Emad, and the owners (Sarah 2026-11-19: «why am I unable to change quantities»); stock still only goes UP through a purchase
@@ -1358,7 +1361,7 @@ function renderNawaqes() {
     el.innerHTML = `<div class="empty"><div class="empty-icon">✅</div><div class="empty-text">المخزون مكتمل</div></div>`;
     return;
   }
-  const needOrder = low.filter(i => !inTransit(i.id));
+  const needOrder = low.filter(i => needGap(i) > 0);   // still short after what is on the way
   const transit   = low.filter(i => inTransit(i.id));
   let html = '';
 
@@ -1377,7 +1380,7 @@ function renderNawaqes() {
         </div>
         <div class="nawaqes-right">
           <div class="counts-text">${it.cur} / ${it.par}</div>
-          <div class="gap-chip">ينقص ${gap(it)}</div>
+          <div class="gap-chip">ينقص ${needGap(it)}${onOrderQty(it.id)?` <span style="font-weight:400">(+${onOrderQty(it.id)} جاي)</span>`:''}</div>
         </div>
       </div>`;
     });
@@ -2567,14 +2570,14 @@ async function reviewSave(i, f) {
 // ORDER FLOW
 // ─────────────────────────────────────────────
 function openOrderModal() {
-  const needOrder = items.filter(i => isLow(i) && !inTransit(i.id));
+  const needOrder = items.filter(i => isLow(i) && needGap(i) > 0);
   pendingOrderItems = needOrder;
 
   let html = needOrder.length ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 4px 8px;border-bottom:1px solid var(--border)">
       <div style="font-size:12px;color:var(--text2)">علّمي ✓ على اللي اشتريتيه بس</div>
       <button class="btn btn-sm" id="oc-all" onclick="orderTickAll()" style="font-size:11px;padding:4px 10px">✓ الكل</button></div>` : '';
   needOrder.forEach(it => {
-    const g = gap(it);
+    const g = needGap(it);
     html += `
     <div id="or-${it.id}" style="padding:12px 4px;border-bottom:1px solid var(--border);opacity:.5">
       <div style="display:flex;align-items:center;gap:12px">
@@ -2635,7 +2638,7 @@ async function confirmOrder() {
   for (const it of pendingOrderItems) {
     const cb = document.getElementById('oc-'+it.id); if (cb && !cb.checked) continue;   // only the ticked lines
     const el = document.getElementById('oq-'+it.id);
-    const qty = el ? parseInt(el.textContent) || 0 : gap(it);
+    const qty = el ? parseInt(el.textContent) || 0 : needGap(it);
     if (qty === 0) continue;
     const priceEl = document.getElementById('op-'+it.id);
     const unitPrice = priceEl ? parseFloat(priceEl.value) || 0 : (it.lastPrice || 0);
