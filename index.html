@@ -1350,6 +1350,7 @@ function emadTaskLine(c){
   else if (c.type === 'revision' && c.code && c.code !== '0107') t += ` — تغيير كود الباب إلى ${c.code}`;
   else if (c.codeChange && c.code) t += ` — تغيير كود الباب إلى ${c.code}`;   // a cleaning visit that changes the lock for the coming guest (2026-10-10)
   if (c.inTime && /^\d/.test(c.inTime)) t += ` — دخول ضيف الساعة ${emadHmAr(c.inTime)}`;
+  if (c.overnight) t += ' — 🌙 ' + (c.cleaner === 'jinny' ? 'جيني هتبات' : c.cleaner === 'both' ? 'أمل + جيني هيباتوا' : 'أمل هتبات') + ' في البيت';   // sleeps over (2026-12-13)
   return t;
 }
 // done-ticks live on this phone only, keyed by the day — a tick marks work done, it deletes nothing
@@ -2406,7 +2407,7 @@ function renderEmadGrid(todayK) {
         // ◀ the guest walks out — the agreed time, else 12:00; its own line, apart from the cleaning time (Sarah 2026-11-18)
         let cell = mOut.map(m => `<div style="font-size:9px;color:#a24a4a;font-weight:800">◀ خروج <bdi>${m.guest}</bdi> ${m.time || '12:00'}${m.agreed ? ' ✓' : ''}</div>`).join('');
         cell += cs.map(c => {
-          let t = `<div style="font-weight:700">${c.time && /^\d/.test(c.time) ? c.time : ''}${c.cleaner==='jinny'?' <span style="color:#8a5200">جيني</span>':(c.cleaner==='both'?' <span style="color:#8a5200">أمل+جيني</span>':'')}</div>`;
+          let t = `<div style="font-weight:700">${c.time && /^\d/.test(c.time) ? c.time : ''}${c.cleaner==='jinny'?' <span style="color:#8a5200">جيني</span>':(c.cleaner==='both'?' <span style="color:#8a5200">أمل+جيني</span>':'')}${c.overnight?' 🌙':''}</div>`;
           if ((emadShowsCode(c.type) || c.codeChange) && c.code) t += `<div style="font-family:monospace;font-weight:800;font-size:11px;color:#111">🔑 ${c.code}</div>`;
           else t += `<div style="font-size:9.5px;color:#555">${EMAD_TYPE_AR[c.type] || c.type}</div>`;
           return t;

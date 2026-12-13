@@ -417,7 +417,9 @@ function weekRows(ws){
   var a=ymd(ws), b=ymd(addD(ws,7)), best={};
   (D.cleans||[]).forEach(function(c){
     var k=c.date||''; if(!(k>=a&&k<b)) return;
-    var kk=ckey(c), p=best[kk];
+    /* the TIME is part of the key (Sarah 2026-12-13): two cleans of one home on one day — a morning and an evening visit — are two
+       visits. Keyed without it, a reload kept only one, and the next confirm deleted the other. */
+    var kk=ckey(c)+'|'+hm(c.time), p=best[kk];
     if(!p || (+new Date(c.confirmedAt||0)) >= (+new Date(p.confirmedAt||0))) best[kk]=c;
   });
   return Object.keys(best).map(function(k){ return best[k]; });
@@ -430,7 +432,7 @@ function dedupeExact_(list){
   var seen={}, out=[];
   (list||[]).forEach(function(c){
     var k=ckey(c)+'|'+hm(c.time), f=seen[k];
-    if(f){ if(c.codeEdited&&!f.codeEdited){ f.code=c.code; f.codeEdited=true; } return; }
+    if(f){ if(c.codeEdited&&!f.codeEdited){ f.code=c.code; f.codeEdited=true; } if(c.overnight) f.overnight=true; return; }
     seen[k]=c; out.push(c);
   });
   return out;
@@ -456,7 +458,7 @@ function mergeWeek(ws){
     return { date:c.date, flat:c.flat, type:c.type, time:hm(c.time)||'12:00',
              code: (c.code||'').trim() ? c.code : doorCode(c.flat,day(c.date)),
              codeEdited: !!c.codeEdited, pinned: !!c.pinned,
-             inTime:healIn, stayId:c.stayId, on:true, src:'confirmed', cleaner:c.cleaner||'amal' }; });
+             inTime:healIn, stayId:c.stayId, on:true, src:'confirmed', cleaner:c.cleaner||'amal', overnight:!!c.overnight }; });
   /* A BOOKING MADE AFTER THE DECISION ARRIVES SWITCHED ON (Sarah 2026-08-21: Afefy booked 8A on
      the 21st, after the week was confirmed — his 23/08 checkout appeared as an unticked 'new' row
      and never reached the WhatsApp, which read as "not generated at all"). Off-by-default exists
@@ -670,7 +672,7 @@ function render(){
           if(seg.out) mcell+='<div class="gsub">out '+esc(short(seg.out.guest))+' 🛫 '+esc(outTimeFor(f,ymd(days[seg.di])))+'</div>';
           actives.slice().sort(function(a,b){return (hm(a.c.time)||'99:99')<(hm(b.c.time)||'99:99')?-1:1;})
             .forEach(function(x){ var cc=x.c;
-              mcell+='<div class="mrow">'+hm(cc.time)+' '+CLEANER_LBL[cc.cleaner||'amal']+
+              mcell+='<div class="mrow">'+hm(cc.time)+' '+CLEANER_LBL[cc.cleaner||'amal']+(cc.overnight?' 🌙':'')+
                      (cc.type==='checkout'?' · '+esc(cc.code):(cc.type==='revision'?' · إعادة':''))+'</div>'; });
           if(seg.inn&&arrDayOf(f,ymd(days[seg.di]))===ymd(days[seg.di])) mcell+='<div class="gsub">in '+esc(short(seg.inn.guest))+' 🕒 '+inTimeFor(f,ymd(days[seg.di]))+(askedIn(f,ymd(days[seg.di]))?' ✓':'')+'</div>';   // a guest arriving on a later day shows on THAT day (2026-11-18)
           if(seg.rep) mcell+='<div class="repin">🔧 '+esc(seg.rep.trade)+(seg.rep.time?' '+hm(seg.rep.time):'')+'</div>';
@@ -682,7 +684,7 @@ function render(){
         var typeLbl=c?(c.type==='revision'?'revision':(c.type==='codechange'?'code change':(c.type==='midstay'?'mid-stay':(c.type==='weekly'?'weekly':'')))):'';
         var cell='';
         if(seg.out) cell+='<div class="gsub">out '+esc(short(seg.out.guest))+' 🛫 '+esc(outTimeFor(f,ymd(days[seg.di])))+'</div>';
-        if(c){ cell+='<div class="ct">'+hm(c.time)+'</div>';
+        if(c){ cell+='<div class="ct">'+hm(c.time)+(c.overnight?' 🌙':'')+'</div>';
           if((c.cleaner||'amal')!=='amal') cell+='<div class="clbl" style="color:#b8860b;font-weight:800">'+(c.cleaner==='both'?'أمل+جيني':'جيني')+'</div>';
           if(c.type==='checkout') cell+='<div class="code">'+esc(c.code)+'</div>';
           else if(typeLbl) cell+='<div class="clbl">'+typeLbl+'</div>';
@@ -723,7 +725,9 @@ function render(){
        /* the time is saved when she LEAVES the box, not on every turn of the phone's time wheel (Sarah 2026-11-17: the picker kept closing mid-edit) */
        '<td><input type="time" value="'+hm(c.time)+'" onblur="if(this.value!==this.defaultValue)edit('+idx+',\'time\',this.value)"></td>'+
        '<td><select onchange="edit('+idx+',\'cleaner\',this.value)"'+((c.cleaner||'amal')!=='amal'?' style="border-color:#b8860b;font-weight:700"':'')+'>'+
-         CLEANERS.map(function(cl){return '<option value="'+cl+'"'+(cl===(c.cleaner||'amal')?' selected':'')+'>'+CLEANER_LBL[cl]+'</option>';}).join('')+'</select></td>'+
+         CLEANERS.map(function(cl){return '<option value="'+cl+'"'+(cl===(c.cleaner||'amal')?' selected':'')+'>'+CLEANER_LBL[cl]+'</option>';}).join('')+'</select>'+
+         /* 🌙 SLEEPS OVER (Sarah 2026-12-13): the cleaner spends the night in the home after this visit — shown on the grid and in the WhatsApp */
+         ' <span title="'+(c.overnight?'هتبات في البيت — اضغط للإلغاء':'هتبات في البيت؟')+'" style="cursor:pointer;padding:0 3px;'+(c.overnight?'':'opacity:.3;filter:grayscale(1)')+'" onclick="edit('+idx+',\'overnight\','+(c.overnight?'false':'true')+')">🌙</span></td>'+
        '<td><input class="codei" value="'+esc(c.code)+'" maxlength="4" onchange="edit('+idx+',\'code\',this.value)" '+
          (c.codeEdited?'style="border-color:#8a6fa8" title="hand-set — will not be recomputed"':'')+'>'+(c.codeEdited?'<span title="hand-set">✎</span>':'')+'</td>'+
        '<td>'+(hasIn?'<input type="time" value="'+(hm(c.inTime)||DEFAULT_IN)+'" onblur="if(this.value!==this.defaultValue)edit('+idx+',\'inTime\',this.value)">':'<span class="muted">—</span>')+'</td>'+
@@ -910,6 +914,7 @@ function waLine(c){
   /* the same-day arrival rides on ANY visit before it — not only a checkout (Sarah 2026-10-15) */
   var inT=c.inTime||(!isStayClean(c)&&sameDayIn(c.flat,c.date)?arrHmOn(c.flat,c.date):'');
   if(inT) t+=' — دخول ضيف الساعة '+hmAr(waForAmal()&&(c.cleaner||'amal')!=='jinny'?amalHm(inT):inT);   // her copy: the arrival 30 min early too (Sarah 2026-11-21)
+  if(c.overnight) t+=' — 🌙 '+CLEANER_LBL[c.cleaner||'amal']+((c.cleaner||'amal')==='both'?' هيباتوا':' هتبات')+' في البيت الليلة دي';   // sleeps over after this visit (Sarah 2026-12-13)
   return t+'\n';
 }
 /* §5.5 safety net: an arrival TOMORROW with no ON visit in the 2 days before it means nobody is
@@ -1062,7 +1067,7 @@ var BOOT_DRAFTS=null, BOOT_DRAFTS_WK='';   // both drafts, requested at boot in 
 var WEEK_AUTO=false;                       // the week was picked for her, not chosen — re-pick it on the server's date
 function draftPayload(){
   return cleans.filter(function(c){ return c.src!=='shadow'; }).map(function(c){ return { date:c.date, flat:c.flat, type:c.type, time:hm(c.time), code:c.code,
-    codeEdited:!!c.codeEdited, pinned:!!c.pinned, inTime:hm(c.inTime), stayId:c.stayId, cleaner:c.cleaner||'amal', on:!!c.on, src:c.src }; });
+    codeEdited:!!c.codeEdited, pinned:!!c.pinned, inTime:hm(c.inTime), stayId:c.stayId, cleaner:c.cleaner||'amal', overnight:!!c.overnight, on:!!c.on, src:c.src }; });
 }
 function saveDraft(){
   return api('props_save_draft',{user:(ME&&ME.user)||'',week:ymd(weekStart),cleans:JSON.stringify(draftPayload())})
@@ -1196,7 +1201,7 @@ function loadDrafts(repaint){
  * ============================================================ */
 function payloadOf_(rows){
   return { cleans: JSON.stringify(rows.filter(function(c){return c.on;}).map(function(c){
-      return { date:c.date, flat:c.flat, type:c.type, time:hm(c.time), code:c.code, codeEdited:!!c.codeEdited, pinned:!!c.pinned, inTime:hm(c.inTime), stayId:c.stayId, cleaner:c.cleaner||'amal' }; })),
+      return { date:c.date, flat:c.flat, type:c.type, time:hm(c.time), code:c.code, codeEdited:!!c.codeEdited, pinned:!!c.pinned, inTime:hm(c.inTime), stayId:c.stayId, cleaner:c.cleaner||'amal', overnight:!!c.overnight }; })),
     removePast: JSON.stringify(rows.filter(function(c){ return !c.on && c.src==='confirmed' && c.date<todayK(); })
       .map(function(c){ return { date:c.date, flat:c.flat, type:c.type, time:hm(c.time) }; })),
     n: rows.filter(function(c){return c.on;}).length };
