@@ -1302,13 +1302,15 @@ function sheetTpl(k, st, occ){
 }
 function tpl(k, st, occ){
   const t0=tplBase(k, st, occ);
-  /* ⭐ DIRECT BOOKINGS: the checkout message closes with the guest's own review link (Sarah 2026-12-15), in the guest's
-     language. The link sits on its own line, so WhatsApp's bidi never scrambles it inside the Arabic. */
-  if(k==='checkout' && st.review && !st.reviewDone){
+  /* ⭐ DIRECT BOOKINGS: the review step is its own thank-you with the guest's review link, due ONE HOUR after their real
+     check-out (Sarah 2026-12-15 — not inside the check-out instructions, while they pack). In the guest's language; the link
+     sits on its own line, so WhatsApp's bidi never scrambles it inside the Arabic. */
+  if(k==='review' && st.review){
     const ar=tplLang(st)==='ar', gd=String(st.gender||'m'), G=(m,f,p)=>gd==='f'?f:(gd==='g'?p:m);
     const url='https://stay.ourwelcomehome.com/review/?t='+st.review+(ar?'&l=ar':'');
-    const line=ar?`⭐ يهمنا ${G('رأيك','رأيكِ','رأيكم')} في الإقامة — دقيقتين فقط:`:`⭐ We'd love to hear how your stay was — it takes two minutes:`;
-    return t0.indexOf(url)<0 ? String(t0).replace(/\s+$/,'')+'\n\n'+line+'\n'+url : t0;
+    return ar
+      ? `${greetAR()} ${st.nameAr||arFirst(st.guest)}! شكراً لإقامت${G('ك','كِ','كم')} معنا 🙏 ونتمنى ${G('نستضيفك','نستضيفك','نستضيفكم')} مرة أخرى قريباً. ممكن ${G('تشاركنا','تشاركينا','تشاركونا')} رأي${G('ك','كِ','كم')} في الإقامة؟ دقيقتين فقط:\n${url}`
+      : `${greetEN()} ${firstName(st.guest)}! Thank you for staying with us 🙏 We hope to welcome you back soon. Would you share how your stay was? It takes two minutes:\n${url}`;
   }
   if(k!=='manual') return t0;
   const g=guideFor(st);
