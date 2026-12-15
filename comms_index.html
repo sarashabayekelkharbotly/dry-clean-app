@@ -1309,7 +1309,15 @@ function tpl(k, st, occ){
     const ar=tplLang(st)==='ar', gd=String(st.gender||'m'), G=(m,f,p)=>gd==='f'?f:(gd==='g'?p:m);
     const url='https://stay.ourwelcomehome.com/review/?t='+st.review+(ar?'&l=ar':'');
     return ar
-      ? `${greetAR()} ${st.nameAr||arFirst(st.guest)}! شكراً لإقامت${G('ك','كِ','كم')} معنا 🙏 ونتمنى ${G('نستضيفك','نستضيفك','نستضيفكم')} مرة أخرى قريباً. ممكن ${G('تشاركنا','تشاركينا','تشاركونا')} رأي${G('ك','كِ','كم')} في الإقامة؟ دقيقتين فقط:\n${url}`
+      ? `${greetAR()} ${st.nameAr||arFirst(st.guest)} 😊
+
+سعدنا باستضافت${G('ك','كِ','كم')}، ونتمنى أن ${G('تكون قد استمتعت','تكوني قد استمتعتِ','تكونوا قد استمتعتم')} بإقامت${G('ك','كِ','كم')} معنا ❤️
+
+يهمنا أن نعرف رأي${G('ك','كِ','كم')} في تجربت${G('ك','كِ','كم')} معنا، وما الذي يمكننا تحسينه. هل ${G('يمكنك','يمكنكِ','يمكنكم')} تخصيص دقيقتين لمشاركة تقييم${G('ك','كِ','كم')} من خلال هذا الرابط؟
+
+${url}
+
+نتطلع لاستضافت${G('ك','كِ','كم')} مرة أخرى قريباً 🙏`
       : `${greetEN()} ${firstName(st.guest)}! Thank you for staying with us 🙏 We hope to welcome you back soon. Would you share how your stay was? It takes two minutes:\n${url}`;
   }
   if(k!=='manual') return t0;
