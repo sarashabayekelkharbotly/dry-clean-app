@@ -1302,6 +1302,14 @@ function sheetTpl(k, st, occ){
 }
 function tpl(k, st, occ){
   const t0=tplBase(k, st, occ);
+  /* ⭐ DIRECT BOOKINGS: the checkout message closes with the guest's own review link (Sarah 2026-12-15), in the guest's
+     language. The link sits on its own line, so WhatsApp's bidi never scrambles it inside the Arabic. */
+  if(k==='checkout' && st.review && !st.reviewDone){
+    const ar=tplLang(st)==='ar', gd=String(st.gender||'m'), G=(m,f,p)=>gd==='f'?f:(gd==='g'?p:m);
+    const url='https://stay.ourwelcomehome.com/review/?t='+st.review+(ar?'&l=ar':'');
+    const line=ar?`⭐ يهمنا ${G('رأيك','رأيكِ','رأيكم')} في الإقامة — دقيقتين فقط:`:`⭐ We'd love to hear how your stay was — it takes two minutes:`;
+    return t0.indexOf(url)<0 ? String(t0).replace(/\s+$/,'')+'\n\n'+line+'\n'+url : t0;
+  }
   if(k!=='manual') return t0;
   const g=guideFor(st);
   return g && t0.indexOf(g)<0 ? String(t0).replace(/\s+$/,'')+'\n'+g : t0;   // the guide link closes the «دليل البيت» message
