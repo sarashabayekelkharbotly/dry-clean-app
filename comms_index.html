@@ -674,7 +674,9 @@ function stepRow(st,sp,state){
 
 /* ---- handover · WhatsApp group · language · requests · notes (the handover ledger) ---- */
 function metaChips(st){
-  const g=`👨‍👩‍👧 ${st.adults||0}${st.children?'+'+st.children+'ط':''}${st.infants?'+'+st.infants+'ر':''}`;
+  /* words, not 2+1ط — in RTL the browser put ط beside the 2 and it read «1 + 2 children» (Mohammed, 8A, 2026-12-20) */
+  const a=st.adults||0, c=st.children||0, i=st.infants||0;
+  const g='👨‍👩‍👧 '+a+' '+(a===1?'كبير':'كبار')+(c?' · '+c+' '+(c===1?'طفل':'أطفال'):'')+(i?' · '+i+' '+(i===1?'رضيع':'رضّع'):'');
   return `${g}${st.gender?" · "+(st.gender==="f"?"👩 سيدة":st.gender==="g"?"👨‍👩‍👧 مجموعة":"👨 رجل"):""}${st.lang?" · 🌐 <bdi>"+st.lang+"</bdi>":""}${st.requests?" · 📌 <bdi>"+st.requests+"</bdi>":""}`;
 }
 function stayExtra(st){
