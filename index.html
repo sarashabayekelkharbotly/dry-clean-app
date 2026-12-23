@@ -1668,45 +1668,92 @@ async function clogAmend(date, flat, type, sched, field, cur){
   } catch(e){ alert('لم يتم — ' + (e.message || 'حاول مرة أخرى')); }
 }
 
-// ⚡ quick entry for the 8A card balance — the raw number as the meter shows it
-async function emadMeterPrompt(flat){
-  flat = flat === 'VW1' ? 'VW1' : '8A';
-  const v = prompt('رصيد كارت كهرباء ' + emadFlatAr(flat) + ' بالجنيه (الرقم كما يظهر على العداد):');
-  if (v === null) return;
-  const b = parseFloat(String(v).replace(/[^\d.]/g, ''));
-  if (isNaN(b) || b < 0) { alert('رقم غير صحيح — حاول مرة أخرى'); return; }
-  /* لو حط الكارت في العداد بياخد قراءتين: اللي لقاه واللي بقى بعد الشحن. مفيش مبالغ —
-     الشرايح والرسوم بتخلي الرصيد يزيد أقل من المدفوع، فالمقارنة نفسها غلط (ساره 2026-08-12) */
-  const av = prompt('لو حطيت الكارت في العداد، اكتب الرصيد بعد الشحن — سيبها فاضية لو ماحطتش:', '');
-  const af = (av === null || String(av).trim() === '') ? '' : String(av).replace(/[^\d.]/g, '');
-  try {
-    const r = await callScript({ action: 'meter_log', flat: flat, balance: b, after: af });
-    if (!r || r.ok !== true) throw new Error((r && r.error) || 'failed');
-    showToast(r.note ? 'ℹ️ ' + r.note : '✅ تم تسجيل القراءة');
-    if (flat === ELEC_FLAT) ELEC = null;              // the electricity screen recomputes next open
-    try { localStorage.removeItem(flat === '8A' ? 'elecCache' : 'elecCache_' + flat); } catch(e) {}
-    loadEmadHome();                                   // the home task flips to ✅ on its own
-    if (document.getElementById('page-elec')?.classList.contains('active')) renderElecScreen(true);
-  } catch(e) { alert('لم يتم الحفظ — تحقق من الإنترنت وحاول مرة أخرى'); }
+/* ⚡ THREE BUTTONS, ONE NUMBER EACH (Sarah 2026-12-23): 📖 a reading · 🔌 the card went into the meter · 💳 the card was charged;
+   VW1 has no card, so 📖 + 📱 (amount and new balance together). The old one-form-for-everything needed ONE person to do the
+   whole visit — Emad reads, Khaled puts the card in two hours later, and his number was filed as a plain reading.
+   The same sheet opens from the home task, so there is one way to do it. */
+let EL_SHEET = null;                                   // { flat, mode, last, busy }
+function emadMeterPrompt(flat){ elecSheet('read', flat === 'VW1' ? 'VW1' : '8A'); }
+function elecLastOf(flat){
+  if (ELEC && (ELEC.flat || '8A') === flat && ELEC.readings && ELEC.readings[0]) return { bal: ELEC.readings[0].bal, at: String(ELEC.readings[0].at) };
+  const m = typeof EMAD !== 'undefined' && EMAD ? ((EMAD.meters || {})[flat] || (flat === '8A' ? EMAD.meter : null)) : null;
+  return m ? { bal: m.balance, at: String(m.at) } : null;
 }
-
-/* 💳 card recharge → WeShare, born confirmed (Sarah 2026-08-29: the flow goes الكنترول → وي شير,
-   like dry clean and inventory — no manual WeShare entry any more). retries:0 — the server dedupes
-   same day+amount, and a deliberate second purchase goes through the confirm re-ask with force. */
-async function cardRechargeSave(force) {
-  const a = parseInt(document.getElementById('cardAmt')?.value) || 0;
-  const p = document.getElementById('cardPayer')?.value || 'Khaled';
-  if (!a) { showToast('اكتب مبلغ الشحنة'); return; }
-  let r = null;
-  try { r = await callScript({ action: 'card_recharge', flat: ELEC_FLAT, amount: a, payer: p, force: force ? 1 : '' }, { retries: 0, timeout: 30000 }); } catch(e) {}
-  if (r && r.already) {
-    if (confirm('في شحنة بنفس المبلغ متسجلة بنفس التاريخ خلاص.\n\nدي شحنة تانية جديدة فعلاً؟')) return cardRechargeSave(true);
-    return;
-  }
-  if (!r || r.ok !== true) { showToast('❌ لم يتم — ' + ((r && r.error) || 'تحقق من الإنترنت وحاول مرة أخرى')); return; }
-  showToast('💳 اتسجل الشحن واتقيد في وي شير ✓');
-  const el = document.getElementById('cardAmt'); if (el) el.value = '';
-  ELEC = null;
+function elecSheetClose(){ EL_SHEET = null; const o = document.getElementById('elSheet'); if (o) o.remove(); }
+function elecSheet(mode, flat, bal){
+  elecSheetClose();
+  const last = elecLastOf(flat), today = !!last && last.at.slice(0,10) === emadTodayK();
+  EL_SHEET = { mode, flat, last };
+  const inp = (id, label, ph, val) => `<label for="${id}" style="display:block;font-size:12.5px;font-weight:700;margin:12px 0 4px">${label}</label>
+    <input id="${id}" type="number" inputmode="decimal" placeholder="${ph || ''}" value="${val != null ? val : ''}" style="width:100%;box-sizing:border-box;border:1px solid var(--border,#ddd);border-radius:10px;padding:12px;font-family:'Cairo',sans-serif;font-size:18px;font-weight:700">`;
+  const payer = `<label for="elPayer" style="display:block;font-size:12.5px;font-weight:700;margin:12px 0 4px">مين دفع؟</label>
+    <select id="elPayer" style="width:100%;box-sizing:border-box;border:1px solid var(--border,#ddd);border-radius:10px;padding:10px;font-family:'Cairo',sans-serif;font-size:15px"><option value="Khaled">خالد</option><option value="Sarah">ساره</option></select>`;
+  const T = { read: '📖 قراءة العداد', card: '🔌 حطيت الكارت في العداد', charge: '💳 شحنت الكارت', topup: '📱 شحنت من الأبلكيشن' };
+  let f = '';
+  if (mode === 'read') f = inp('elBal', 'الرصيد دلوقتي (جنيه)', 'الرقم زي ما ظاهر') +
+    `<label for="elDate" style="display:block;font-size:12.5px;font-weight:700;margin:12px 0 4px">يوم القراءة</label>
+     <input id="elDate" type="date" value="${emadTodayK()}" max="${emadTodayK()}" style="width:100%;box-sizing:border-box;border:1px solid var(--border,#ddd);border-radius:10px;padding:10px;font-family:'Cairo',sans-serif;font-size:14px">`;
+  if (mode === 'card') f = (today ? '' : inp('elBefore', 'الرصيد قبل ما تحط الكارت (لو شفته)', 'ممكن تسيبها فاضية')) + inp('elBal', 'الرصيد الجديد بعد الكارت (جنيه)', 'الرقم اللي ظهر بعد الكارت', bal);
+  if (mode === 'charge') f = inp('elAmt', 'المبلغ (جنيه)', 'مثال: 1000') + payer +
+    `<div style="font-size:11px;color:var(--text3);margin-top:8px">بيتقيد في وي شير لوحده — <b>متسجلوهاش هناك تاني</b></div>`;
+  if (mode === 'topup') f = inp('elAmt', 'المبلغ اللي اتشحن (جنيه)', 'مثال: 500') + inp('elBal', 'الرصيد الجديد (جنيه)', 'الرقم اللي في الأبلكيشن', bal) + payer +
+    `<div style="font-size:11px;color:var(--text3);margin-top:8px">بيتقيد في وي شير لوحده، ومستني تأكيد خالد — <b>متسجلوهاش هناك تاني</b></div>`;
+  const o = document.createElement('div');
+  o.id = 'elSheet'; o.dir = 'rtl';
+  o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;display:flex;align-items:flex-end;justify-content:center';
+  o.onclick = e => { if (e.target === o && !(EL_SHEET && EL_SHEET.busy)) elecSheetClose(); };
+  o.innerHTML = `<div role="dialog" aria-modal="true" style="background:var(--surface,#fff);width:100%;max-width:520px;max-height:90vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 18px 24px;box-sizing:border-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div style="font-weight:900;font-size:16px">${T[mode]} — ${emadFlatAr(flat)}</div>
+      <button onclick="elecSheetClose()" aria-label="إغلاق" style="border:none;background:none;font-size:18px;width:auto;padding:8px;cursor:pointer">✕</button></div>
+    ${last && mode !== 'charge' ? `<div style="font-size:12px;color:var(--text3);margin-top:4px">آخر قراءة: <b>${last.bal} ج</b> — ${today ? 'النهارده الساعة <bdi>' + last.at.slice(11,16) + '</bdi>' : 'يوم <bdi>' + last.at.slice(8,10) + '/' + last.at.slice(5,7) + '</bdi>'}</div>` : ''}
+    <div id="elForm">${f}</div>
+    <div id="elMsg" role="alert" style="font-size:12.5px;font-weight:700;color:#cc5f5f;margin-top:10px"></div>
+    <div id="elBtns"><button id="elSave" onclick="elecSheetSave()" style="width:100%;margin-top:10px;border:none;border-radius:12px;background:var(--primary,#cc5f5f);color:#fff;font-family:'Cairo',sans-serif;font-weight:800;font-size:15px;padding:13px;cursor:pointer">حفظ</button></div></div>`;
+  document.body.appendChild(o);
+  const first = o.querySelector(bal != null && mode === 'card' && today ? '#elSave' : 'input'); if (first) first.focus();
+}
+/* a balance never rises by itself — the wrong button is caught here, one tap to put it right */
+function elecRiseAsk(r, b){
+  const S = EL_SHEET, app = S.flat === 'VW1', sameDay = (document.getElementById('elDate') || {}).value === emadTodayK();
+  document.getElementById('elForm').style.display = 'none';
+  document.getElementById('elMsg').innerHTML = '';
+  const btn = (txt, fn, main) => `<button onclick="${fn}" style="width:100%;margin-top:8px;border:${main ? 'none' : '1px solid var(--border,#ddd)'};border-radius:12px;background:${main ? 'var(--primary,#cc5f5f)' : 'none'};color:${main ? '#fff' : 'inherit'};font-family:'Cairo',sans-serif;font-weight:800;font-size:14px;padding:12px;cursor:pointer">${txt}</button>`;
+  S.bal = b; S.date = (document.getElementById('elDate') || {}).value || '';
+  document.getElementById('elBtns').innerHTML = `<div style="font-size:14px;font-weight:800;line-height:1.8;margin-top:12px">الرصيد زاد من ${r.prev} إلى ${b} — ${app ? 'اتشحن من الأبلكيشن؟' : 'حطيت الكارت في العداد؟'}</div>` +
+    (app ? (sameDay ? btn('📱 أيوه، سجّل الشحنة', "elecSheet('topup','VW1'," + b + ")", true) : '') : btn('🔌 أيوه، حطيت الكارت', 'elecRiseGo(true)', true)) +
+    btn('📖 لأ، قراءة عادية', 'elecRiseGo(false)') + btn('✏️ أصلّح الرقم', "elecSheet('read','" + S.flat + "')");
+}
+function elecRiseGo(card){ const S = EL_SHEET; elecSheetSend({ action: 'meter_log', flat: S.flat, v: 2, balance: S.bal, date: S.date, ...(card ? { mode: 'after' } : { force: 1 }) }); }
+function elecSheetSave(force){
+  const S = EL_SHEET; if (!S || S.busy) return;
+  const val = id => { const e = document.getElementById(id); return e ? String(e.value).trim() : ''; }, msg = t => { document.getElementById('elMsg').textContent = t; };
+  const bal = parseFloat(val('elBal')), amt = Math.round(parseFloat(val('elAmt')) || 0);
+  if (S.mode !== 'charge' && !(bal >= 0)) return msg('اكتب الرصيد');
+  if ((S.mode === 'charge' || S.mode === 'topup') && !(amt > 0)) return msg('اكتب المبلغ');
+  if (S.mode === 'read') return elecSheetSend({ action: 'meter_log', flat: S.flat, v: 2, balance: bal, date: val('elDate') });
+  if (S.mode === 'card') return elecSheetSend({ action: 'meter_log', flat: S.flat, v: 2, mode: 'after', balance: bal, before: val('elBefore') });
+  if (S.mode === 'charge') return elecSheetSend({ action: 'card_recharge', flat: S.flat, amount: amt, payer: val('elPayer'), force: force ? 1 : '' });
+  return elecSheetSend({ action: 'meter_topup', flat: S.flat, amount: amt, balance: bal, payer: val('elPayer'), force: force ? 1 : '' });
+}
+async function elecSheetSend(body){
+  const S = EL_SHEET; if (!S || S.busy) return;
+  S.busy = true;
+  const btns = [...document.querySelectorAll('#elBtns button')]; btns.forEach(b => { b.disabled = true; b.style.opacity = .6; });
+  document.getElementById('elMsg').textContent = '';
+  let r = null; try { r = await callScript(body, { retries: 0, timeout: 30000 }); } catch(e) {}
+  if (EL_SHEET !== S) { if (r && r.ok) elecSaved(S.flat); return; }
+  S.busy = false; btns.forEach(b => { b.disabled = false; b.style.opacity = 1; });
+  if (r && r.rise) return elecRiseAsk(r, body.balance);
+  if (!r || r.ok !== true) { document.getElementById('elMsg').textContent = '❌ لم يتم الحفظ — ' + ((r && r.error) || 'تحقق من الإنترنت وحاول مرة أخرى'); return; }
+  if (r.already && (S.mode === 'charge' || S.mode === 'topup')) {      // same day + same amount: a retry, or really a second one?
+    if (confirm('في شحنة بنفس المبلغ متسجلة النهارده خلاص.\n\nدي شحنة تانية جديدة فعلاً؟')) return elecSheetSend({ ...body, force: 1 });
+  } else showToast(r.already ? 'ℹ️ ' + r.note : S.mode === 'charge' || S.mode === 'topup' ? '✅ اتسجل الشحن واتقيد في وي شير' : body.mode === 'after' ? '✅ اتسجل: الكارت اتحط في العداد' : '✅ تم تسجيل القراءة');
+  elecSheetClose(); elecSaved(S.flat);
+}
+function elecSaved(flat){
+  try { localStorage.removeItem(flat === '8A' ? 'elecCache' : 'elecCache_' + flat); } catch(e) {}
+  if (flat === ELEC_FLAT) { ELEC = null; ELEC_EDIT = null; }
+  loadEmadHome();                                      // the home task flips to ✅ on its own
   if (document.getElementById('page-elec')?.classList.contains('active')) renderElecScreen(true);
 }
 
@@ -1946,17 +1993,16 @@ function elecPick(f){ if (f === ELEC_FLAT) return; ELEC_FLAT = f; ELEC = null; E
 async function elecRefresh(){ ELEC = null; ELEC_EDIT = null; await renderElecScreen(true); loadEmadHome(); }
 function elecEditStart(i){ ELEC_EDIT = ELEC.readings[i]; renderElecScreen(); }
 function elecEditCancel(){ ELEC_EDIT = null; renderElecScreen(); }
-async function elecSave(){
+async function elecSave(){                               // ✏️ correcting a saved reading — new entries go through the three buttons
   const b = parseFloat(document.getElementById('elecBal').value);
   const d = document.getElementById('elecDate').value;
+  if (!ELEC_EDIT) return;
   if (isNaN(b) || b < 0) { showToast('❌ أدخل رقم الرصيد'); return; }
   try {
-    const r = ELEC_EDIT
-      ? await callScript({ action: 'meter_edit', flat: ELEC_FLAT, row: ELEC_EDIT.row, at: ELEC_EDIT.at, balance: b, date: d })
-      : await callScript({ action: 'meter_log', flat: ELEC_FLAT, balance: b, date: d,
-          after: (document.getElementById('elecAfter') || {}).value || '' });
+    const r = await callScript({ action: 'meter_edit', flat: ELEC_FLAT, row: ELEC_EDIT.row, at: ELEC_EDIT.at, balance: b, date: d,
+      kind: document.getElementById('elecKind').checked ? 'after' : '' });
     if (!r || r.ok !== true) throw new Error((r && r.error) || 'failed');
-    showToast(r.note ? 'ℹ️ ' + r.note : (ELEC_EDIT ? '✅ تم التعديل' : '✅ تم تسجيل القراءة'));
+    showToast('✅ تم التعديل');
     await elecRefresh();
   } catch(e) { showToast('❌ لم يتم الحفظ — ' + (e.message || 'حاول مرة أخرى')); }
 }
@@ -2016,6 +2062,20 @@ function renderElecBody(){
   let h = `<div style="display:flex;gap:6px;margin-bottom:10px">${pickB('8A')}${pickB('VW1')}</div>` + staleNote + (E.statusText ? `<div class="card" style="padding:10px 12px;margin-bottom:12px;border-right:4px solid ${stCol}">
       <div style="font-size:13px;font-weight:900;color:${stCol}">${stIcon} ${E.statusText}</div>
     </div>` : '') + `
+    ${ELEC_EDIT ? `<div class="card" style="padding:10px 12px;margin-bottom:14px">
+      <div style="font-weight:800;font-size:12.5px;margin-bottom:6px" id="elecFormTitle">✏️ تعديل قراءة</div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:nowrap">
+        <input id="elecBal" type="number" inputmode="decimal" placeholder="الرصيد بالجنيه" value="${ELEC_EDIT.bal}"
+          style="flex:1;min-width:0;border:1px solid var(--border,#ddd);border-radius:8px;padding:8px 10px;font-family:'Cairo',sans-serif;font-size:14px">
+        <input id="elecDate" type="date" value="${String(ELEC_EDIT.at).slice(0,10)}"
+          style="flex-shrink:0;border:1px solid var(--border,#ddd);border-radius:8px;padding:7px 4px;font-family:'Cairo',sans-serif;font-size:11.5px;width:118px">
+        <button onclick="elecSave()" style="flex-shrink:0;width:auto;border:none;border-radius:8px;background:var(--primary,#cc5f5f);color:#fff;font-family:'Cairo',sans-serif;font-weight:700;font-size:13px;padding:9px 16px;cursor:pointer">حفظ</button>
+        <button onclick="elecEditCancel()" style="flex-shrink:0;width:auto;border:1px solid var(--border,#ddd);border-radius:8px;background:none;font-family:'Cairo',sans-serif;font-size:13px;padding:9px 10px;cursor:pointer">✕</button>
+      </div>
+      <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px"><input id="elecKind" type="checkbox" ${ELEC_EDIT.kind === 'after' ? 'checked' : ''} style="width:auto"> ${E.app ? 'دي قراءة بعد الشحن' : 'دي قراءة بعد ما الكارت اتحط في العداد'}</label>
+    </div>` : `<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px">${[['read','📖 قراءة العداد','بصيت على العداد وعايز تسجل الرصيد']]
+      .concat(E.app ? [['topup','📱 شحنت من الأبلكيشن','المبلغ والرصيد الجديد']] : [['card','🔌 حطيت الكارت في العداد','الرصيد الجديد بعد الكارت'],['charge','💳 شحنت الكارت','دفعت شحنة جديدة على الكارت']])
+      .map(x => `<button onclick="elecSheet('${x[0]}','${ELEC_FLAT}')" style="width:100%;text-align:right;border:1px solid var(--border,#ddd);border-radius:14px;background:var(--surface,#fff);color:inherit;font-family:'Cairo',sans-serif;padding:12px 14px;cursor:pointer"><span style="display:block;font-weight:900;font-size:15px">${x[1]}</span><span style="display:block;font-size:11.5px;color:var(--text3);font-weight:400">${x[2]}</span></button>`).join('')}</div>`}
     <div class="stats-grid" style="margin-bottom:12px">
       <div class="stat-card"><div class="stat-value">${E.balance != null ? E.balance : '—'}</div><div class="stat-label">آخر قراءة (جنيه)${E.lastAt ? `<br><span dir="ltr" style="font-size:9.5px">${String(E.lastAt).slice(0,10)}</span>` : ''}</div></div>
       <div class="stat-card"><div class="stat-value">${E.ratePerDay > 0 ? '~'+Math.round(E.ratePerDay) : '—'}</div><div class="stat-label">استهلاك يومي (جنيه)${
@@ -2026,45 +2086,21 @@ function renderElecBody(){
     </div>
     ${(E.cardEmpty != null || E.app) ? `<div class="card" style="padding:9px 12px;margin-bottom:12px;${E.cardEmpty ? 'border:2px solid #cc5f5f' : ''}">
       ${E.app ? `<div style="font-size:12.5px;font-weight:800">📱 شحن من الأبلكيشن</div>
-      <div style="font-size:10.5px;color:var(--text3);margin-top:3px">مفيش كارت — الشحنة بتتضاف للعداد على طول. سجّل المبلغ هنا، وبعدها سجّل الرصيد الجديد كقراءة.</div>` :
+      <div style="font-size:10.5px;color:var(--text3);margin-top:3px">مفيش كارت — الشحنة بتتضاف للعداد على طول.</div>` :
       `<div style="font-size:12.5px;font-weight:800">💳 الكارت المشحون: ${E.cardEmpty
         ? '<span style="color:#cc5f5f">فاضي — خالد لازم يشحنه</span>'
         : 'فيه ' + Math.round(E.cardLoaded) + ' ج · جاهز للعداد'}</div>
       <div style="font-size:10.5px;color:var(--text3);margin-top:3px">${E.lastInsertion
         ? 'آخر مرة اتحط في العداد: ' + E.lastInsertion : 'لسه ماتحطش في العداد'}</div>`}
-      <div style="display:flex;gap:6px;align-items:center;margin-top:8px">
-        <input id="cardAmt" type="number" inputmode="numeric" placeholder="مبلغ شحنة جديدة بالجنيه"
-          style="flex:1;min-width:0;border:1px solid var(--border,#ddd);border-radius:8px;padding:8px 10px;font-family:'Cairo',sans-serif;font-size:13px">
-        <select id="cardPayer" style="flex-shrink:0;border:1px solid var(--border,#ddd);border-radius:8px;padding:8px 6px;font-family:'Cairo',sans-serif;font-size:12px">
-          <option value="Khaled">خالد دفع</option><option value="Sarah">ساره دفعت</option>
-        </select>
-        <button onclick="cardRechargeSave()" style="flex-shrink:0;border:none;border-radius:8px;background:var(--primary,#cc5f5f);color:#fff;font-family:'Cairo',sans-serif;font-weight:700;font-size:12.5px;padding:9px 12px;cursor:pointer">${E.app ? '📱' : '💳'} سجّل الشحن</button>
-      </div>
-      <div style="font-size:10.5px;color:var(--text3);margin-top:4px">${ELEC_FLAT === 'VW1' ? 'الشحنة بتتقيد في وي شير تلقائيًا (Airbnb Monthly، تكلفة ' + emadFlatAr('VW1') + ' — مستنية تأكيد خالد)' : 'الشحنة بتتقيد في وي شير تلقائيًا (Studio Electricity، مقسومة بينكم)'} — <b>متسجلوهاش في وي شير تاني</b></div>
     </div>` : ''}
-    <div class="card" style="padding:10px 12px;margin-bottom:14px">
-      <div style="font-weight:800;font-size:12.5px;margin-bottom:6px" id="elecFormTitle">${ELEC_EDIT ? '✏️ تعديل قراءة' : '⚡ قراءة جديدة'}</div>
-      <div style="display:flex;gap:6px;align-items:center;flex-wrap:nowrap">
-        <input id="elecBal" type="number" inputmode="numeric" placeholder="الرصيد بالجنيه" value="${ELEC_EDIT ? ELEC_EDIT.bal : ''}"
-          style="flex:1;min-width:0;border:1px solid var(--border,#ddd);border-radius:8px;padding:8px 10px;font-family:'Cairo',sans-serif;font-size:14px">
-        <input id="elecDate" type="date" value="${ELEC_EDIT ? String(ELEC_EDIT.at).slice(0,10) : emadTodayK()}"
-          style="flex-shrink:0;border:1px solid var(--border,#ddd);border-radius:8px;padding:7px 4px;font-family:'Cairo',sans-serif;font-size:11.5px;width:118px">
-        <button onclick="elecSave()" style="flex-shrink:0;width:auto;border:none;border-radius:8px;background:var(--primary,#cc5f5f);color:#fff;font-family:'Cairo',sans-serif;font-weight:700;font-size:13px;padding:9px 16px;cursor:pointer">${ELEC_EDIT ? 'حفظ' : 'سجّل'}</button>
-        ${ELEC_EDIT ? `<button onclick="elecEditCancel()" style="flex-shrink:0;border:1px solid var(--border,#ddd);border-radius:8px;background:none;font-family:'Cairo',sans-serif;font-size:13px;padding:9px 10px;cursor:pointer">✕</button>` : ''}
-      </div>
-      ${(ELEC_EDIT || E.app) ? '' : `<div style="display:flex;gap:6px;align-items:center;margin-top:8px">
-        <input id="elecAfter" type="number" inputmode="numeric" placeholder="حطيت الكارت؟ اكتب الرصيد بعد الشحن"
-          style="flex:1;min-width:0;border:1px solid var(--border,#ddd);border-radius:8px;padding:8px 10px;font-family:'Cairo',sans-serif;font-size:12.5px">
-      </div>
-      <div style="font-size:10.5px;color:var(--text3);margin-top:4px;line-height:1.6">لو حطيت الكارت في العداد: فوق اكتب الرصيد اللي لقيته، وهنا الرصيد بعد الشحن. مش لازم يساوي المبلغ المشحون — الشرايح والرسوم بتفرق، وإحنا مش بنقارن.</div>`}
-    </div>`;
+`;
   if (E.readings && E.readings.length < 2)
     h += `<div class="card" style="padding:10px;margin-bottom:12px;font-size:12px;color:var(--text3)">الحسابات تبدأ من القراءة الثانية — سجّل الرصيد مع كل تنظيف.</div>`;
   h += `<div class="section-title">القراءات</div>`;
   if (!E.readings || !E.readings.length) h += `<div class="empty"><div class="empty-icon">⚡</div><div class="empty-text">لا توجد قراءات بعد</div></div>`;
   else h += `<div class="card" style="padding:6px 12px;margin-bottom:14px">` + E.readings.map((r, i) =>
     `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border,#f0f0f0);font-size:13px">
-      <span style="color:var(--text3);flex:1;min-width:0"><span dir="ltr">${String(r.at).slice(0,16)}</span>${r.by ? ' — '+r.by : ''}</span>
+      <span style="color:var(--text3);flex:1;min-width:0"><span dir="ltr">${String(r.at).slice(0,16)}</span>${r.by ? ' — '+r.by : ''}${r.kind === 'after' ? ` <b style="color:#2e7d32;font-size:11px">${E.app ? '📱 بعد الشحن' : '🔌 بعد الكارت'}</b>` : ''}</span>
       <span style="font-weight:800">${r.bal} ج</span>
       <button onclick="elecEditStart(${i})" title="تعديل" style="border:none;background:none;cursor:pointer;font-size:14px;padding:2px">✏️</button>
       <button onclick="elecDelete(${i})" title="حذف" style="border:none;background:none;cursor:pointer;font-size:14px;padding:2px">🗑️</button>
