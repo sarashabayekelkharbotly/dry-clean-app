@@ -517,7 +517,7 @@ window.addEventListener('load',function(){
 
   <div id="newSubmitTotal" class="card" style="display:none; background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color:white; text-align:center;">
     <div style="font-size:13px; opacity:0.85; margin-bottom:4px">إجمالي الطلب</div>
-    <div style="font-size:28px; font-weight:900" id="totalAmount">$0</div>
+    <div style="font-size:28px; font-weight:900" id="totalAmount">0 جنيه</div>
   </div>
 
   <button class="btn btn-primary" onclick="submitNew()" style="margin-top:4px">📤 إرسال للغسيل</button>
@@ -578,7 +578,7 @@ window.addEventListener('load',function(){
       <input class="form-input" id="newTypeName" type="text" placeholder="اسم القطعة">
     </div>
     <div class="form-group">
-      <label class="form-label">السعر ($)</label>
+      <label class="form-label">السعر (جنيه)</label>
       <input class="form-input" id="newTypePrice" type="number" min="0" step="0.5" placeholder="0.00">
     </div>
     <div class="form-group">
@@ -933,7 +933,7 @@ function populateItemTypeDropdown() {
   const current = sel.value;
   sel.innerHTML = '<option value="">نوع القطعة</option>';
   catalog.forEach(item => {
-    const priceLabel = item.price ? ` — $${item.price}` : '';
+    const priceLabel = item.price ? ` — ${item.price} جنيه` : '';
     sel.innerHTML += `<option value="${item.name}" ${item.name===current?'selected':''}>${item.name}${priceLabel}</option>`;
   });
   if (current) updateColorOptions();
@@ -951,7 +951,7 @@ function renderManageList() {
       <div style="flex:1;min-width:0">
         <div style="display:flex;align-items:center;gap:8px">
           <div class="manage-row-name">${item.name}</div>
-          ${item.price ? `<div class="manage-row-price">$${item.price}</div>` : ''}
+          ${item.price ? `<div class="manage-row-price">${item.price} جنيه</div>` : ''}
         </div>
         <div class="manage-row-colors">
           ${item.colors.map(c => `
@@ -2511,7 +2511,7 @@ function renderHome() {
   html += `
     <div class="stats-grid" style="margin-bottom:16px">
       <div class="stat-card"><div class="stat-value">${sent.length}</div><div class="stat-label">عند الغسيل الآن</div></div>
-      <div class="stat-card"><div class="stat-value">$${monthCost.toFixed(0)}</div><div class="stat-label">تكلفة هذا الشهر</div></div>
+      <div class="stat-card"><div class="stat-value">${monthCost.toFixed(0)} جنيه</div><div class="stat-label">تكلفة هذا الشهر</div></div>
     </div>
     <div class="section-title">الطلبات عند الغسيل حالياً</div>`;
 
@@ -2556,7 +2556,7 @@ function renderSubmissionCard(s, clickable=false) {
         <div class="sub-meta">
           <div class="sub-stat"><strong>${itemCount}</strong> قطعة</div>
           <div class="sub-stat">•</div>
-          <div class="sub-stat"><strong>$${total.toFixed(0)}</strong></div>
+          <div class="sub-stat"><strong>${total.toFixed(0)} جنيه</strong></div>
         </div>
         <div class="sub-items-preview">${chips}</div>
       </div>
@@ -2889,7 +2889,7 @@ function renderNewItems() {
     html += `<div class="item-row">
       <div class="item-row-header">
         <div class="item-row-title">${type}</div>
-        <div style="font-size:13px;font-weight:700;color:var(--primary)">$${typeTotal.toFixed(0)}</div>
+        <div style="font-size:13px;font-weight:700;color:var(--primary)">${typeTotal.toFixed(0)} جنيه</div>
       </div>
       <div class="item-counts">`;
     items.forEach(item => {
@@ -2906,7 +2906,7 @@ function renderNewItems() {
 
   const grandTotal = newItems.reduce((s,i) => s+i.total, 0);
   totalEl.style.display = 'block';
-  totalAmt.textContent = '$' + grandTotal.toFixed(0);
+  totalAmt.textContent = grandTotal.toFixed(0) + ' جنيه';
 }
 
 async function submitNew() {
@@ -3042,7 +3042,7 @@ function openReviewModal(subId) {
   const totalQty = items.reduce((s,i)=>s+i.qty,0);
   let html = `
     <div style="display:flex;gap:10px;margin-bottom:12px">
-      <div class="stat-card" style="flex:1;padding:10px;text-align:center"><div style="font-size:20px;font-weight:900;color:var(--primary)">$${total.toFixed(0)}</div><div style="font-size:11px;color:var(--text3)">سعرنا المتفق</div></div>
+      <div class="stat-card" style="flex:1;padding:10px;text-align:center"><div style="font-size:20px;font-weight:900;color:var(--primary)">${total.toFixed(0)} جنيه</div><div style="font-size:11px;color:var(--text3)">سعرنا المتفق</div></div>
       <div class="stat-card" style="flex:1;padding:10px;text-align:center"><div style="font-size:20px;font-weight:900;color:var(--primary)">${totalQty}</div><div style="font-size:11px;color:var(--text3)">إجمالي القطع</div></div>
     </div>
     <div style="background:#fff9ee;border:1.5px solid var(--warn);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#b07700;font-weight:600;text-align:center">
@@ -3056,8 +3056,8 @@ function openReviewModal(subId) {
       <div class="review-item-header">
         <div class="review-item-type">${type}</div>
         <div style="display:flex;align-items:center;gap:8px">
-          <span style="font-size:11px;color:rgba(255,255,255,0.75)">$${typeUnitPrice}/قطعة</span>
-          <div class="review-item-count">${typeTotal} = $${typeUnitPrice*typeTotal}</div>
+          <span style="font-size:11px;color:var(--text2)">${typeUnitPrice} جنيه/قطعة</span>
+          <div class="review-item-count">${typeTotal} = ${typeUnitPrice*typeTotal} جنيه</div>
         </div>
       </div>`;
     Object.entries(colors).forEach(([color, data]) => {
@@ -3069,8 +3069,8 @@ function openReviewModal(subId) {
             <div class="review-color-name">${color}</div>
             <div style="display:flex;gap:10px;margin-top:2px;align-items:center">
               <span style="font-size:12px;font-weight:700">×${data.qty}</span>
-              <span style="font-size:11px;color:var(--text3)">@$${unitPrice}</span>
-              <span style="font-size:12px;font-weight:900;color:var(--primary)">= $${unitPrice*data.qty}</span>
+              <span style="font-size:11px;color:var(--text3)">@${unitPrice} جنيه</span>
+              <span style="font-size:12px;font-weight:900;color:var(--primary)">= ${unitPrice*data.qty} جنيه</span>
             </div>
           </div>
         </div>
@@ -3298,12 +3298,12 @@ function updateStatsForMonth(month) {
   const paidCost   = subs.filter(s=>s.paid).reduce((sum,s)=>sum+getSubmissionTotal(s.id),0);
   const unpaidCost = subs.filter(s=>!s.paid).reduce((sum,s)=>sum+getSubmissionTotal(s.id),0);
   document.getElementById('statsGrid').innerHTML = `
-    <div class="stat-card"><div class="stat-value">$${totalCost.toFixed(0)}</div><div class="stat-label">إجمالي التكلفة</div></div>
+    <div class="stat-card"><div class="stat-value">${totalCost.toFixed(0)} جنيه</div><div class="stat-label">إجمالي التكلفة</div></div>
     <div class="stat-card"><div class="stat-value">${subs.length}</div><div class="stat-label">عدد الطلبات</div></div>
-    <div class="stat-card"><div class="stat-value" style="color:var(--ok)">$${paidCost.toFixed(0)}</div><div class="stat-label">✅ مدفوع</div></div>
-    <div class="stat-card"><div class="stat-value" style="color:var(--danger)">$${unpaidCost.toFixed(0)}</div><div class="stat-label">💰 غير مدفوع</div></div>
+    <div class="stat-card"><div class="stat-value" style="color:var(--ok)">${paidCost.toFixed(0)} جنيه</div><div class="stat-label">✅ مدفوع</div></div>
+    <div class="stat-card"><div class="stat-value" style="color:var(--danger)">${unpaidCost.toFixed(0)} جنيه</div><div class="stat-label">💰 غير مدفوع</div></div>
     <div class="stat-card"><div class="stat-value">${totalItems}</div><div class="stat-label">إجمالي القطع</div></div>
-    <div class="stat-card"><div class="stat-value">$${avgOrder.toFixed(0)}</div><div class="stat-label">متوسط الطلب</div></div>`;
+    <div class="stat-card"><div class="stat-value">${avgOrder.toFixed(0)} جنيه</div><div class="stat-label">متوسط الطلب</div></div>`;
 
   const apts = ['8A','17A','28A','Zayed 2000','VW1'];
   const aptCosts = apts.map(apt => ({ apt, cost: subs.filter(s=>s.apt===apt).reduce((sum,s)=>sum+getSubmissionTotal(s.id),0) }));
@@ -3312,7 +3312,7 @@ function updateStatsForMonth(month) {
     <div class="apt-breakdown-row">
       <div class="apt-name">${a.apt}</div>
       <div class="apt-bar-wrap"><div class="apt-bar-fill" style="width:${(a.cost/maxCost*100).toFixed(0)}%"></div></div>
-      <div class="apt-cost">$${a.cost.toFixed(0)}</div>
+      <div class="apt-cost">${a.cost.toFixed(0)} جنيه</div>
     </div>`).join('');
 
   const monthItems = allItems.filter(i => {
@@ -3474,7 +3474,7 @@ function openReceiptModal(subId) {
   const dateStr = d ? formatDate(d) : new Date().toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'});
   document.getElementById('rcptApt').textContent = sub.apt;
   document.getElementById('rcptDate').textContent = '📅 ' + dateStr;
-  document.getElementById('rcptTotal').textContent = '$' + total.toFixed(0);
+  document.getElementById('rcptTotal').textContent = total.toFixed(0) + ' جنيه';
 
   const groups = {};
   items.forEach(item => { if(!groups[item.type]) groups[item.type]=[]; groups[item.type].push(item); });
@@ -3489,11 +3489,11 @@ function openReceiptModal(subId) {
     html += `<div style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #f5eaea">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
         <span style="font-size:14px;font-weight:900;color:#1a1a1a">${type}</span>
-        <span style="font-size:14px;font-weight:900;color:#cc5f5f">$${typeTotal}</span>
+        <span style="font-size:14px;font-weight:900;color:#cc5f5f">${typeTotal} جنيه</span>
       </div>
       <div style="display:flex;justify-content:space-between;font-size:12px;color:#555">
         <span>العدد: <strong>${totalQty}</strong></span>
-        <span>السعر: <strong>$${unitPrice}/قطعة</strong></span>
+        <span>السعر: <strong>${unitPrice} جنيه/قطعة</strong></span>
       </div>
       <div style="font-size:11px;color:#999;margin-top:4px">${colorList}</div>
     </div>`;
