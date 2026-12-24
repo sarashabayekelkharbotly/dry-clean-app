@@ -207,6 +207,24 @@ body {
 .stat-value { font-size: 26px; font-weight: 900; color: var(--primary); }
 .stat-label { font-size: 11px; color: var(--text3); margin-top: 2px; }
 
+/* 15-MONTH CHART */
+.dc15-tog { display: flex; gap: 6px; margin-bottom: 12px; }
+.dc15-tog button { flex: 1; min-height: 40px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text2); font-family: 'Cairo', sans-serif; font-size: 13px; font-weight: 700; cursor: pointer; }
+.dc15-tog button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.dc15-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: var(--text2); margin-bottom: 8px; }
+.dc15-sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 5px; vertical-align: -1px; }
+.dc15-plot { display: flex; border-bottom: 1px solid var(--border); }
+.dc15-col { flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: none; font-family: 'Cairo', sans-serif; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 200px; border-radius: 6px 6px 0 0; }
+.dc15-col.on { background: var(--surface3); }
+.dc15-tot { font-size: 9px; line-height: 14px; font-weight: 700; color: var(--text2); white-space: nowrap; }
+.dc15-seg { width: 72%; max-width: 20px; margin-top: 2px; }
+.dc15-seg:first-of-type { border-radius: 4px 4px 0 0; }
+.dc15-x { display: flex; font-size: 10px; color: var(--text2); text-align: center; }
+.dc15-x > div { min-width: 0; padding-top: 3px; }
+.dc15-det { background: var(--surface2); border-radius: 12px; padding: 10px 12px; margin-top: 12px; font-size: 12.5px; }
+.dc15-t { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
+.dc15-t th, .dc15-t td { padding: 5px 3px; border-bottom: 1px solid var(--border); text-align: center; white-space: nowrap; }
+
 /* MONTH SELECTOR */
 .month-bar { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-bottom: 16px; padding-bottom: 4px; }
 .month-bar::-webkit-scrollbar { display: none; }
@@ -532,6 +550,8 @@ window.addEventListener('load',function(){
 
 <!-- ===================== STATS PAGE ===================== -->
 <div class="page" id="page-stats">
+  <div class="section-title">آخر ١٥ شهر — حسب البيت</div>
+  <div class="card" id="dc15"><div class="loading"><div class="spinner"></div></div></div>
   <div class="section-title">الإحصائيات الشهرية</div>
   <div class="month-bar" id="monthBar"></div>
   <div class="stats-grid" id="statsGrid">
@@ -3202,6 +3222,60 @@ function renderStats() {
     return `<button class="month-chip ${m===currentMonth?'active':''}" onclick="selectMonth('${m}',this)">${label}</button>`;
   }).join('');
   updateStatsForMonth(currentMonth);
+  renderDc15();
+}
+
+/* 15-month stacked chart (Sarah 2026-12-24): per home, toggle = number of orders ↔ value. Same source and same month rule as
+   the monthly figures below (submission date, item totals), so a column always equals that month's cards. Colours = the Hub's
+   hues, stepped so neighbours stay apart for colour-blind readers. Time runs right → left like the rest of the page. Any home outside the list falls into «أخرى» so nothing is lost. */
+const DC15_FLATS = [['8A','#3f7fc0'],['17A','#e0736f'],['28A','#0b6b45'],['Zayed 2000','#dba23a'],['VW1','#7d4fb0']];
+let DC15_MODE = 'n', DC15_SEL = '', DC15_TABLE = false;
+function dc15Data() {
+  const now = new Date(), months = [], idx = {}, known = DC15_FLATS.map(f => f[0]);
+  for (let k = 14; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1);
+    const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    idx[key] = { key, y: d.getFullYear(), m: d.getMonth() + 1, n: {}, v: {}, tn: 0, tv: 0 }; months.push(idx[key]); }
+  const totals = {};
+  allItems.forEach(i => { totals[i.submissionId] = (totals[i.submissionId] || 0) + (Number(i.total) || 0); });
+  let other = false;
+  allSubmissions.forEach(s => {
+    const d = s.timestamp ? excelDateToJS(s.timestamp) : null; if (!d) return;
+    const M = idx[d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')]; if (!M) return;
+    const f = known.includes(s.apt) ? s.apt : 'أخرى'; if (f === 'أخرى') other = true;
+    const v = totals[s.id] || 0;
+    M.n[f] = (M.n[f] || 0) + 1; M.v[f] = (M.v[f] || 0) + v; M.tn++; M.tv += v;
+  });
+  return { months, flats: DC15_FLATS.concat(other ? [['أخرى', '#8a8a8a']] : []) };
+}
+function dc15Set(k, v) { if (k === 'mode') DC15_MODE = v; if (k === 'sel') DC15_SEL = v; if (k === 'table') DC15_TABLE = !DC15_TABLE; renderDc15(); }
+function renderDc15() {
+  const box = document.getElementById('dc15'); if (!box) return;
+  const isV = DC15_MODE === 'v', D = dc15Data(), M = D.months;
+  const num = x => Math.round(x).toLocaleString('en-US'), show = x => isV ? num(x) + ' جنيه' : num(x);
+  const get = (m, f) => (isV ? m.v : m.n)[f] || 0, tot = m => isV ? m.tv : m.tn;
+  const name = m => new Date(m.y, m.m - 1, 1).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' });
+  const tog = `<div class="dc15-tog"><button class="${isV ? '' : 'on'}" aria-pressed="${!isV}" onclick="dc15Set('mode','n')">عدد الطلبات</button><button class="${isV ? 'on' : ''}" aria-pressed="${isV}" onclick="dc15Set('mode','v')">قيمة الطلبات</button></div>`;
+  /* values need every item line; until the older history lands the old months would read as zero */
+  if (isV && ITEMS_PARTIAL) { box.innerHTML = tog + '<div style="text-align:center;color:var(--text3);padding:40px 10px;font-size:13px">⏳ بنحمّل قيمة الشهور القديمة…</div>'; return; }
+  const max = Math.max(1, ...M.map(tot)), H = 178;
+  const sel = M.find(m => m.key === DC15_SEL) || M[M.length - 1];
+  const short = x => !x ? '' : isV ? (x / 1000).toFixed(1) + 'k' : x;
+  const cols = M.map(m => `<button class="dc15-col ${m === sel ? 'on' : ''}" onclick="dc15Set('sel','${m.key}')" title="${name(m)}: ${show(tot(m))}" aria-label="${name(m)}: ${show(tot(m))}"><span class="dc15-tot" dir="ltr">${short(tot(m))}</span>${
+    D.flats.slice().reverse().filter(f => get(m, f[0]) > 0).map(f => `<div class="dc15-seg" style="height:${Math.max(1, get(m, f[0]) / max * (H - 2 * D.flats.length)).toFixed(1)}px;background:${f[1]}"></div>`).join('')}</button>`).join('');
+  const years = []; M.forEach(m => { const l = years[years.length - 1]; if (l && l.y === m.y) l.c++; else years.push({ y: m.y, c: 1 }); });
+  const sw = f => `<span class="dc15-sw" style="background:${f[1]}"></span><bdi>${f[0]}</bdi>`;
+  const sum = (f) => M.reduce((a, m) => a + (f ? get(m, f) : tot(m)), 0);
+  box.innerHTML = tog +
+    `<div class="dc15-leg">${D.flats.map(f => `<span>${sw(f)}</span>`).join('')}</div>
+    <div class="dc15-plot">${cols}</div>
+    <div class="dc15-x">${M.map(m => `<div style="flex:1 1 0">${m.m}</div>`).join('')}</div>
+    <div class="dc15-x" style="color:var(--text3)">${years.map((y, i) => `<div style="flex:${y.c} 1 0;${i ? 'border-inline-start:1px solid var(--border)' : ''}">${y.y}</div>`).join('')}</div>
+    <div class="dc15-det"><div style="display:flex;justify-content:space-between;font-weight:900;margin-bottom:4px"><span>${name(sel)}</span><span>${show(tot(sel))}</span></div>${
+      D.flats.filter(f => get(sel, f[0]) > 0).map(f => `<div style="display:flex;justify-content:space-between;padding:2px 0"><span>${sw(f)}</span><span>${show(get(sel, f[0]))}</span></div>`).join('') || '<div style="color:var(--text3)">مفيش طلبات</div>'}</div>
+    <button onclick="dc15Set('table')" style="width:100%;min-height:40px;margin-top:10px;border:0;background:none;color:var(--primary);font-family:'Cairo',sans-serif;font-weight:700;font-size:12.5px;cursor:pointer">${DC15_TABLE ? 'اخفي الجدول' : 'اعرض الأرقام في جدول'}</button>` +
+    (DC15_TABLE ? `<div style="overflow-x:auto"><table class="dc15-t"><thead><tr><th>الشهر</th>${D.flats.map(f => `<th><bdi>${f[0]}</bdi></th>`).join('')}<th>الإجمالي</th></tr></thead><tbody>${
+      M.slice().reverse().map(m => `<tr><td dir="ltr">${m.key}</td>${D.flats.map(f => `<td>${get(m, f[0]) ? num(get(m, f[0])) : '—'}</td>`).join('')}<td style="font-weight:900">${num(tot(m))}</td></tr>`).join('')}
+      <tr style="font-weight:900"><td>الإجمالي</td>${D.flats.map(f => `<td>${num(sum(f[0]))}</td>`).join('')}<td>${num(sum())}</td></tr></tbody></table></div>` : '');
 }
 
 function selectMonth(month, btn) {
